@@ -50,9 +50,9 @@ test('QuickBooks consent, refresh and revocation use only the initiating browser
  const access=secret(),refresh=secret()
  let grants=0
  t.mock.method(globalThis,'fetch',async url=>{
-  if(url.endsWith('/revoke'))return new Response()
-  if(url.endsWith('/bearer'))return Response.json({access_token:access,refresh_token:refresh,expires_in:++grants===1?60:3600})
-  assert.ok(url.endsWith('/companyinfo/1'))
+  if(url==='https://developer.api.intuit.com/v2/oauth2/tokens/revoke')return new Response()
+  if(url==='https://oauth.platform.intuit.com/oauth2/v1/tokens/bearer')return Response.json({access_token:access,refresh_token:refresh,expires_in:++grants===1?60:3600})
+  assert.equal(url,'https://quickbooks.api.intuit.com/v3/company/1/companyinfo/1')
   return Response.json({CompanyInfo:{CompanyName:'Test'}})
  })
  async function run(action,cookie='',url=''){
@@ -120,3 +120,4 @@ test('settled refunds reduce net and detail responses omit sensitive payment fie
  assert.doesNotMatch(info,/excluded/)
  await assert.rejects(details('invalid'),{status:400})
 })
+
