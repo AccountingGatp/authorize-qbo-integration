@@ -23,13 +23,19 @@ async function request(url,options){
 const callback=()=>new URL('/api/app',env.APP_URL.trim()).href
 async function token(params,realm,save){
  const revoke=!!params.token
- const r=await request('https://developer.api.intuit.com/v2/oauth2/'+(revoke?'tokens/revoke':'tokens/bearer'),{
+ const endpoint=revoke?'https://developer.api.intuit.com/v2/oauth2/tokens/revoke':'https://oauth.platform.intuit.com/oauth2/v1/tokens/bearer'
+ const r=await request(endpoint,{
  method:'POST',headers:{Authorization:'Basic '+Buffer.from(env.QBO_CLIENT_ID+':'+env.QBO_CLIENT_SECRET).toString('base64'),Accept:'application/json','Content-Type':revoke?'application/json':'application/x-www-form-urlencoded'},
  body:revoke?JSON.stringify(params):new URLSearchParams(params)})
  if(!r.ok){
- if(!revoke&&params.refresh_token&&r.status===400&&(await r.json()).error==='invalid_grant'){
+ const body=await r.json().catch(()=>null)
+ const code=['invalid_grant','invalid_client','invalid_request','unauthorized_client','invalid_scope','unsupported_grant_type'].includes(body?.error)?body.error:'unknown'
+ // Never log tokens, codes, headers, callback queries, or provider response bodies.
+ console.warn('QuickBooks OAuth request failed',{operation:revoke?'revoke':params.grant_type,status:r.status,code})
+ if(!revoke&&params.refresh_token&&r.status===400&&code==='invalid_grant'){
  save(null);fail('Authorization expired. Connect again.',409)}
- fail('Intuit authorization failed. Check production credentials and consent.')}
+ if(code==='invalid_client'||code==='unauthorized_client')fail('Intuit rejected the app credentials. Verify the production Client ID and Secret.')
+ fail('Intuit authorization failed (HTTP '+r.status+', '+code+'). Check production credentials and consent.')}
  if(revoke)return
  const t=await r.json()
  if(!t.access_token||!t.refresh_token||!Number(t.expires_in))fail('Incomplete Intuit response.')
@@ -203,3 +209,4 @@ export default async function handler(req,res){
  send({error:e.publicMessage||'Service unavailable. Retry or check server settings.'},e.status||502)
  }
 }
+
