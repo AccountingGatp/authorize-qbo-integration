@@ -54,45 +54,98 @@ async function company(disconnect,c,save){
  if(!name)fail('Missing company information.')
  return {connected:true,name,realm:c.realm}
 }
-async function report(method,params){
- const mode=env.AUTHORIZE_NET_ENVIRONMENT
- if(mode!=='sandbox'&&mode!=='production')fail('Set AUTHORIZE_NET_ENVIRONMENT to sandbox or production.',503)
- const host=mode==='sandbox'?'apitest.authorize.net':'api.authorize.net'
- const r=await request('https://'+host+'/xml/v1/request.api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({[method]:{merchantAuthentication:{name:env.AUTHORIZE_NET_API_LOGIN_ID,transactionKey:env.AUTHORIZE_NET_TRANSACTION_KEY},...params}})})
- if(!r.ok)fail('Authorize.net reporting unavailable.')
- const data=await r.json()
- if(data.messages?.resultCode!=='Ok'){
- const code=data.messages?.message?.[0]?.code
- if(code==='I00004')return {}
- fail('Authorize.net reporting failed ('+String(code||'unknown')+'). Check credentials and reporting access.')}
- return data
+function gateway(){
+ const mode=env.AUTHORIZE_NET_ENVIRONMENT?.trim()
+ if(!['sandbox','production'].includes(mode))fail('Set AUTHORIZE_NET_ENVIRONMENT to sandbox or production.',503)
+ return mode
 }
-export async function review({start,end}){
+async function report(method,params={}){
+ const mode=gateway()
+ need('AUTHORIZE_NET_API_LOGIN_ID','AUTHORIZE_NET_TRANSACTION_KEY')
+ const host=mode==='sandbox'?'apitest.authorize.net':'api.authorize.net'
+ const merchantAuthentication={name:env.AUTHORIZE_NET_API_LOGIN_ID.trim(),transactionKey:env.AUTHORIZE_NET_TRANSACTION_KEY.trim()}
+ const r=await request('https://'+host+'/xml/v1/request.api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({[method]:{merchantAuthentication,...params}})})
+ if(!r.ok)fail('Authorize.net unavailable. HTTP '+r.status)
+ const data=await r.json()
+ if(data.messages?.resultCode==='Ok')return data
+ const code=data.messages?.message?.[0]?.code
+ if(code==='I00004'&&method.includes('List'))return {}
+ if(code==='E00007')fail('E00007 · Authorize.net rejected the '+mode+' credentials. Verify the API Login ID and Transaction Key belong to the same '+mode+' account, then redeploy.')
+ fail('Authorize.net '+method+' failed ('+(code||'unknown')+'). Check API access.')
+}
+export async function diagnose(){
+ const result={mode:gateway(),authentication:'Checking',reporting:'Not tested'}
+ try{
+  await report('authenticateTestRequest')
+  result.authentication='Verified'
+  const today=new Date().toISOString().slice(0,10)
+  await batches(today,today)
+  result.reporting='Verified'
+ }catch(e){
+  if(result.authentication==='Verified')result.reporting='Failed'
+  else result.authentication='Failed'
+  result.error=e.publicMessage||'Could not reach Authorize.net. Try again.'
+ }
+ return result
+}
+async function batches(start,end){
+ const data=await report('getSettledBatchListRequest',{includeStatistics:false,firstSettlementDate:start+'T00:00:00Z',lastSettlementDate:end+'T23:59:59Z'})
+ return data.batchList??[]
+}
+export async function details(id){
+ if(typeof id!=='string'||!/^\d{1,30}$/.test(id))fail('Invalid transaction ID.',400)
+ const {transaction:t}=await report('getTransactionDetailsRequest',{transId:id})
+ if(!t||String(t.transId)!==id)fail('Transaction details unavailable.')
+ const items=t.lineItems?.lineItem??t.lineItems??[]
+ return {fields:{
+  'Invoice':t.order?.invoiceNumber,'Order description':t.order?.description,
+  'Customer email':t.customer?.email,'Customer ID':t.customer?.id,
+  'Payment method':t.payment?.creditCard?.cardType||(t.payment?.bankAccount?'Bank account':undefined),
+  'Transaction type':t.transactionType,'Authorized USD':t.authAmount,
+  'Tax USD':t.tax?.amount,'Shipping USD':t.shipping?.amount,'Duty USD':t.duty?.amount,
+  'Discount USD':t.discountAmount??t.discount?.amount,'Subtotal USD':t.subtotal,
+  'Items · ID / name / quantity / unit price':(Array.isArray(items)?items:[items]).map(i=>[i.itemId,i.name,i.quantity,i.unitPrice].map(v=>v??'—').join(' / ')).join('\n')
+ }}
+}
+export async function review({start,end,scope='settled'}){
  for(const d of [start,end])if(typeof d!=='string'||!/^\d{4}-\d\d-\d\d$/.test(d)||!Number.isFinite(Date.parse(d))||new Date(d).toISOString().slice(0,10)!==d)fail('Choose valid dates.',400)
  if(start>end||Date.parse(end)-Date.parse(start)>=31*86400000)fail('Select 1–31 calendar days.',400)
- need('AUTHORIZE_NET_API_LOGIN_ID','AUTHORIZE_NET_TRANSACTION_KEY')
- const {batchList=[]}=await report('getSettledBatchListRequest',{includeStatistics:false,firstSettlementDate:start+'T00:00:00Z',lastSettlementDate:end+'T23:59:59Z'})
+ if(!['settled','unsettled'].includes(scope))fail('Choose a valid report.',400)
+ const pending=scope==='unsettled'
  const rows=[],deadline=Date.now()+38000
- for(const batch of batchList){
- if(batch.settlementState!=='settledSuccessfully')continue
- let count=0
- for(let offset=1;;offset++){
- if(Date.now()>deadline||rows.length>=7000)fail('Report too large. Choose fewer days.',422)
- const {transactions=[],totalNumInResultSet}=await report('getTransactionListRequest',{batchId:String(batch.batchId),paging:{limit:1000,offset}})
- for(const t of transactions){
- const refund=t.transactionStatus==='refundSettledSuccessfully'
- if(!refund&&t.transactionStatus!=='settledSuccessfully')continue
- const amount=Number(t.settleAmount)
- if(t.settleAmount==null||!Number.isFinite(amount))fail('Invalid settlement amount.')
- rows.push([batch.settlementTimeUTC.slice(0,10),String(t.transId),[t.firstName,t.lastName].filter(Boolean).join(' ')||'—',refund?'Refund':'Payment',Math.round(Math.abs(amount)*100)*(refund?-1:1)])
+ const groups=pending?[null]:await batches(start,end)
+ for(const batch of groups){
+  if(!pending&&batch.settlementState!=='settledSuccessfully')continue
+  let count=0
+  const seen=new Set()
+  for(let offset=1;;offset++){
+   if(Date.now()>deadline||rows.length>=7000)fail('Report too large. Choose fewer days.',422)
+   const paging={limit:1000,offset}
+   const page=pending?await report('getUnsettledTransactionListRequest',{paging}):await report('getTransactionListRequest',{batchId:String(batch.batchId),paging})
+   const transactions=page.transactions??[]
+   for(const t of transactions){
+    const id=String(t.transId)
+    if(seen.has(id))fail('Transactions changed during paging. Refresh the report.')
+    seen.add(id)
+    const status=t.transactionStatus
+    const submitted=t.submitTimeUTC?.slice(0,10)
+    if(pending&&(!submitted||submitted<start||submitted>end))continue
+    if(!pending&&!['refundSettledSuccessfully','settledSuccessfully'].includes(status))continue
+    const value=pending?t.authAmount??t.settleAmount:t.settleAmount
+    const refund=/refund/i.test(status)
+    const cents=value==null?null:Math.round(Math.abs(Number(value))*100)*(refund?-1:1)
+    if((!pending&&cents===null)||(cents!==null&&!Number.isSafeInteger(cents)))fail('Invalid transaction amount.')
+    rows.push({id,submitted:t.submitTimeUTC,settled:batch?.settlementTimeUTC,batch:batch?.batchId,invoice:t.invoiceNumber,
+     customer:[t.firstName,t.lastName].filter(Boolean).join(' '),status,cents})
+   }
+   count+=transactions.length
+   if(page.totalNumInResultSet!=null?count>=Number(page.totalNumInResultSet):transactions.length<1000)break
+   if(!transactions.length)fail('Incomplete transaction list.')
+  }
  }
- count+=transactions.length
- if(totalNumInResultSet!=null?count>=Number(totalNumInResultSet):transactions.length<1000)break
- if(!transactions.length)fail('Incomplete transaction list.')
- }
- }
- rows.sort((a,b)=>b[0].localeCompare(a[0]))
- return {rows}
+ const date=pending?'submitted':'settled'
+ rows.sort((a,b)=>String(b[date]).localeCompare(String(a[date])))
+ return {rows,mode:gateway()}
 }
 export default async function handler(req,res){
  res.setHeader('Cache-Control','private, no-store')
@@ -115,6 +168,9 @@ export default async function handler(req,res){
  // Deployment protection must cover the production domain before enabling financial access.
  if((origin.protocol==='https:'||env.VERCEL)&&env.PROTECTED_DEPLOYMENT_CONFIRMED!=='true')
   fail('Enable Vercel Authentication for all deployments, then confirm protection in server settings.',503)
+ if(action==='environment')return send({mode:gateway()})
+ if(action==='diagnose')return send(await diagnose())
+ if(action==='details')return send(await details(body.id))
  if(action==='review')return send(await review(body))
  need('QBO_CLIENT_ID','QBO_CLIENT_SECRET')
  const stored=open(req.headers.cookie?.match(/(?:^|; *)gatp_qbo=([^;]+)/)?.[1])

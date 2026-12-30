@@ -1,1 +1,17 @@
-{"name":"gatp-payments","private":true,"type":"module","engines":{"node":"24.x"},"scripts":{"start":"node --env-file-if-exists=.env.local local.js","test":"node --test test.js"}}
+{
+  "name": "gatp-payments",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "24.x"
+  },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env.local local.js",
+    "test": "node --test test.js",
+    "build": "cp node_modules/fflate/umd/index.js public/fflate.js && cp node_modules/fflate/LICENSE public/fflate-LICENSE.txt",
+    "prestart": "npm run build"
+  },
+  "dependencies": {
+    "fflate": "0.8.2"
+  }
+}

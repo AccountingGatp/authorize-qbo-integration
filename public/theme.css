@@ -52,3 +52,17 @@ main{margin-left:255px;padding:6vh 5vw}section{max-width:1060px;margin:auto}h1{f
 #books button{height:40px;font-size:14px;font-weight:600;padding:0 13px}
 #notice{margin-top:16px}
 @media(max-width:600px){#books dl{grid-template-columns:1fr}#books button{width:100%;justify-content:center}#books h2{font-size:17px}}
+.metrics,#fields{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;border-top:1px solid var(--border);padding-top:16px;margin:16px 0 0;font-size:14px;color:var(--muted)}
+.metrics strong{display:block;color:var(--text)}
+#mode{text-transform:capitalize}#diagnosis:not(:empty),#hint{margin-top:12px}
+select{background:white;border:1px solid #ced8d1;border-radius:6px;padding:10px;color:inherit;font:inherit;max-width:100%}
+.option{display:flex;align-items:center;gap:9px;font-weight:400;margin-top:12px;color:var(--muted)}
+.option input{width:17px;height:17px;margin:0;accent-color:var(--primary)}
+.exports button,#test{height:40px;font-weight:600;font-size:14px}
+#payments td,#payments th{padding:13px 16px}
+.ref{border:0;padding:0;height:36px;color:var(--primary);text-decoration:underline}
+#detail{width:min(630px,94vw);padding:24px;color:inherit;border:1px solid var(--border);border-radius:11px}
+#detail::backdrop{background:#142c2677}
+#fields{grid-template-columns:1fr 2fr;gap:10px}
+#fields dd{white-space:pre-wrap;overflow-wrap:anywhere;margin:0;color:var(--text)}
+@media(max-width:620px){.metrics{grid-template-columns:1fr}.metrics strong{float:right}.exports{gap:6px}.exports button{padding:0 8px;font-size:13px}}

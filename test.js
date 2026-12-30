@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {randomBytes} from 'node:crypto'
-import handler,{review} from './api/app.js'
+import handler,{review,diagnose,details} from './api/app.js'
 const origin='http://127.0.0.1:3000'
 const secret=()=>randomBytes(32).toString('hex')
 delete process.env.VERCEL
@@ -72,4 +72,51 @@ test('QuickBooks consent, refresh and revocation use only the initiating browser
  assert.equal(verified.data.connected,true)
  assert.equal(grants,2)
  assert.equal((await run('disconnect',verified.cookie)).cookie,'gatp_qbo=')
+})
+function gatewayMock(t,respond){
+ Object.assign(process.env,{AUTHORIZE_NET_ENVIRONMENT:'sandbox',AUTHORIZE_NET_API_LOGIN_ID:secret(),AUTHORIZE_NET_TRANSACTION_KEY:secret()})
+ return t.mock.method(globalThis,'fetch',async(url,options)=>{
+  assert.equal(new URL(url).hostname,'apitest.authorize.net')
+  const [[method,body]]=Object.entries(JSON.parse(options.body))
+  return Response.json({messages:{resultCode:'Ok'},...respond(method,body)})
+ })
+}
+test('E00007 stops before reporting and never exposes credentials',async t=>{
+ const mock=gatewayMock(t,method=>{
+  assert.equal(method,'authenticateTestRequest')
+  return {messages:{resultCode:'Error',message:[{code:'E00007'}]}}
+ })
+ const result=await diagnose()
+ assert.match(result.error,/E00007/)
+ assert.ok(!result.error.includes(process.env.AUTHORIZE_NET_TRANSACTION_KEY))
+ assert.equal(result.reporting,'Not tested')
+ assert.equal(mock.mock.callCount(),1)
+})
+test('authentication and reporting failures are independent',async t=>{
+ gatewayMock(t,method=>method==='authenticateTestRequest'?{}:{messages:{resultCode:'Error',message:[{code:'E00011'}]}})
+ const result=await diagnose()
+ assert.equal(result.authentication,'Verified')
+ assert.equal(result.reporting,'Failed')
+})
+const range={start:'2026-01-02',end:'2026-01-02'}
+test('unsettled pages filter submission date and preserve status',async t=>{
+ gatewayMock(t,(method,{paging})=>{
+  assert.equal(method,'getUnsettledTransactionListRequest')
+  return {totalNumInResultSet:2,transactions:[{transId:String(paging.offset),submitTimeUTC:'2026-01-0'+paging.offset+'T00:00:00Z',transactionStatus:'capturedPendingSettlement',settleAmount:'10.25'}]}
+ })
+ const {rows}=await review({...range,scope:'unsettled'})
+ assert.deepEqual(rows.map(r=>[r.id,r.status,r.cents]),[['2','capturedPendingSettlement',1025]])
+})
+test('settled refunds reduce net and detail responses omit sensitive payment fields',async t=>{
+ gatewayMock(t,method=>{
+  if(method==='getSettledBatchListRequest')return {batchList:[{batchId:'1',settlementTimeUTC:range.start,settlementState:'settledSuccessfully'}]}
+  if(method==='getTransactionListRequest')return {transactions:[{transId:'12',transactionStatus:'refundSettledSuccessfully',settleAmount:1.25}]}
+  assert.equal(method,'getTransactionDetailsRequest')
+  return {transaction:{transId:'12',payment:{creditCard:{cardNumber:'excluded',cardType:'Visa'}},lineItems:[{itemId:'SKU'}]}}
+ })
+ assert.equal((await review(range)).rows[0].cents,-125)
+ const info=JSON.stringify(await details('12'))
+ assert.match(info,/SKU/)
+ assert.doesNotMatch(info,/excluded/)
+ await assert.rejects(details('invalid'),{status:400})
 })

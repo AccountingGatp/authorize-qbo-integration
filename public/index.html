@@ -1,13 +1,20 @@
 <!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>GATP · Payment review</title>
-<link rel="stylesheet" href="/theme.css"><script defer src="/app.js"></script>
+<link rel="stylesheet" href="/theme.css"><script defer src="/fflate.js"></script><script defer src="/export.js"></script><script defer src="/app.js"></script>
 <aside><header><svg viewBox="0 0 40 40"><path d="M4 35V17L20 3l16 14v18H4M12 35V20l8-7 8 7v15M20 35V23"/></svg>GATP</header>
 <nav><a href="#review"><svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/></svg>Transaction review</a>
 <a href="#quickbooks"><svg viewBox="0 0 24 24"><path d="M10 14a5 5 0 0 0 7 0l4-4a5 5 0 0 0-7-7l-2 2M14 10a5 5 0 0 0-7 0l-4 4a5 5 0 0 0 7 7l2-2"/></svg>QuickBooks Online</a></nav>
 <small><svg viewBox="0 0 24 24"><path d="M12 2l9 4v6q0 6-9 10-9-4-9-10V6zM8 12l3 3 5-6"/></svg>Read-only reporting</small></aside>
-<main><section id="payments"><b>AUTHORIZE.NET</b><h1>Transaction review</h1><p>Review settled payments and refunds for a selected date range.</p>
-<article><h2>Date range</h2><form id="filter"><label>Start date<input type=date required id="begin"></label><label>End date<input type=date required id="finish"></label><button class="primary"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg>Review transactions</button></form></article>
-<article><div class=row><h2>Transactions</h2><small>Settlement date · UTC · USD</small></div><p id="summary" aria-live="polite"></p>
-<div class=scroll tabindex="0"><table hidden><thead><tr><th>Date</th><th>Transaction ID</th><th>Customer</th><th>Type</th><th>Amount</th></tr></thead><tbody></tbody><tfoot><tr><td colspan=4>Net total</td><td id="total"></td></tr></tfoot></table><p hidden id=empty>No settled payments or refunds in this range.</p></div></article></section>
+<main><section id="payments"><b>AUTHORIZE.NET</b><h1>Transaction review</h1><p><span id="mode">Checking environment…</span></p>
+<article><div class=row><h2>Authorize.net connection</h2><button id="test">Test connection</button></div>
+<div class="metrics"><div>Authentication<strong id="authStatus">Not tested</strong></div><div>Settlement reporting<strong id="reportStatus">Not tested</strong></div><div>Last checked<strong id="checked">—</strong></div></div>
+<p id="diagnosis" role="status"></p></article>
+<article><div class=row><h2>Date range</h2><select id="scope" aria-label="Transaction report"><option value="settled">Settled payments &amp; refunds</option><option value="unsettled">Unsettled transactions</option></select></div><p id="hint"></p><form id="filter"><label>Start date<input type=date required id="begin"></label><label>End date<input type=date required id="finish"></label><button class="primary"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg>Review transactions</button></form></article>
+<article><div class=row><h2>Transactions</h2><div class="row exports"><button id="csv" disabled>Download CSV</button><button id="xlsx" disabled>Download Excel</button></div></div>
+<label class="option"><input type="checkbox" id="full"> Include details in downloads (one extra request per transaction)</label>
+<p id="summary" role="status"></p><p id="progress" role="status"></p>
+<div class=scroll tabindex="0"><table hidden><thead><tr><th id="dateLabel">Date</th><th>Transaction ID</th><th>Invoice</th><th>Customer</th><th>Status</th><th>Amount</th></tr></thead><tbody></tbody><tfoot><tr><td colspan=5>Net settled</td><td id="total"></td></tr></tfoot></table></div></article>
+<dialog id="detail" aria-labelledby="detailTitle"><div class=row><h2 id="detailTitle"></h2><button id="close">Close</button></div><dl id="fields"></dl></dialog>
+</section>
 <section id="books" hidden>
 <b>ACCOUNTING · CONNECTIONS</b>
 <h1>QuickBooks Online</h1>

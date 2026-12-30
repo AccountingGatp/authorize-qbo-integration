@@ -9,7 +9,7 @@ http.createServer(async(req,res)=>{
  try{req.body=JSON.parse(data||'{}')}catch{return res.writeHead(400).end()}
  return handler(req,res)
  }
- const type=new Map([['/','text/html'],['/theme.css','text/css'],['/app.js','text/javascript']]).get(path)
+ const type=new Map([['/','text/html'],['/theme.css','text/css'],['/app.js','text/javascript'],['/fflate.js','text/javascript'],['/export.js','text/javascript']]).get(path)
  if(!type)return res.writeHead(404).end()
  res.setHeader('Content-Type',type+'; charset=utf-8')
  res.end(readFileSync('public'+(path==='/'?'/index.html':path)))
