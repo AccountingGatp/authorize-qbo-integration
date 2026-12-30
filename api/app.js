@@ -79,7 +79,10 @@ async function company(disconnect){
  return {connected:true,name,realm:c.realm}
 }
 async function report(method,params){
- const r=await request('https://api.authorize.net/xml/v1/request.api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({[method]:{merchantAuthentication:{name:env.AUTHORIZE_LOGIN_ID,transactionKey:env.AUTHORIZE_TRANSACTION_KEY},...params}})})
+ const mode=env.AUTHORIZE_NET_ENVIRONMENT
+ if(mode!=='sandbox'&&mode!=='production')fail('Set AUTHORIZE_NET_ENVIRONMENT to sandbox or production.',503)
+ const host=mode==='sandbox'?'apitest.authorize.net':'api.authorize.net'
+ const r=await request('https://'+host+'/xml/v1/request.api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({[method]:{merchantAuthentication:{name:env.AUTHORIZE_NET_API_LOGIN_ID,transactionKey:env.AUTHORIZE_NET_TRANSACTION_KEY},...params}})})
  if(!r.ok)fail('Authorize.net reporting unavailable.')
  const data=await r.json()
  if(data.messages?.resultCode!=='Ok'){
@@ -91,7 +94,7 @@ async function report(method,params){
 export async function review({start,end}){
  for(const d of [start,end])if(typeof d!=='string'||!/^\d{4}-\d\d-\d\d$/.test(d)||!Number.isFinite(Date.parse(d))||new Date(d).toISOString().slice(0,10)!==d)fail('Choose valid dates.',400)
  if(start>end||Date.parse(end)-Date.parse(start)>=31*86400000)fail('Select 1–31 calendar days.',400)
- need('AUTHORIZE_LOGIN_ID','AUTHORIZE_TRANSACTION_KEY')
+ need('AUTHORIZE_NET_API_LOGIN_ID','AUTHORIZE_NET_TRANSACTION_KEY')
  const {batchList=[]}=await report('getSettledBatchListRequest',{includeStatistics:false,firstSettlementDate:start+'T00:00:00Z',lastSettlementDate:end+'T23:59:59Z'})
  const rows=[],deadline=Date.now()+38000
  for(const batch of batchList){

@@ -1,6 +1,6 @@
 # GATP Payment Review
 
-An internal, single-workspace Vercel app with two pages. Production APIs only. No seeded transactions, demo mode, or stored payment records. Everyone with site access can read the merchant report and manage the same QuickBooks company. Use only with trusted operators.
+An internal, single-workspace Vercel app with two pages. Authorize.net supports sandbox and production. QuickBooks uses production. No seeded transactions, demo mode, or stored payment records. Everyone with site access can read the merchant report and manage the same QuickBooks company. Use only with trusted operators.
 
 ## Deploy from GitHub
 
@@ -15,8 +15,9 @@ An internal, single-workspace Vercel app with two pages. Production APIs only. N
 | APP_URL | Exact HTTPS origin, no trailing slash or path |
 | PROTECTED_DEPLOYMENT_CONFIRMED | Set to true only after verifying access protection below. |
 | APP_KEY | Separate encryption secret. Run openssl rand -hex 32. Keep a secure backup. |
-| AUTHORIZE_LOGIN_ID | Live Authorize.net API Login ID |
-| AUTHORIZE_TRANSACTION_KEY | Live Authorize.net Transaction Key, distinct from the signature key |
+| AUTHORIZE_NET_ENVIRONMENT | Use sandbox for test settlements or production for live settlements. Both credentials must match this setting. Reporting does not use the Signature Key. |
+| AUTHORIZE_NET_API_LOGIN_ID | Matching Authorize.net API Login ID |
+| AUTHORIZE_NET_TRANSACTION_KEY | Matching Authorize.net Transaction Key, distinct from the signature key |
 | QBO_CLIENT_ID | Intuit production client ID |
 | QBO_CLIENT_SECRET | Intuit production client secret |
 | UPSTASH_REDIS_REST_URL | HTTPS REST URL of a dedicated persistent Upstash Redis database |
@@ -24,7 +25,7 @@ An internal, single-workspace Vercel app with two pages. Production APIs only. N
 
 ## Authorize.net
 
-In the live Merchant Interface check Account → Settings → API Credentials & Keys and enable Transaction Details API reporting if required. Reuse existing credentials securely. Rotating a shared key may break other integrations.
+In the selected Merchant Interface check Account → Settings → API Credentials & Keys and enable Transaction Details API reporting if required. Reuse existing credentials securely. Rotating a shared key may break other integrations.
 
 Choose a range containing a known settlement and click Review transactions. Compare against the merchant's settled batches using UTC settlement dates, inclusive, up to 31 days. The app requests getSettledBatchList and paginated getTransactionList. It includes settledSuccessfully payments and refundSettledSuccessfully refunds. Net is payments minus refunds before fees. USD merchants only. Pending, voided, failed and other transaction statuses are excluded. Large reports may hit the function time, row or response limits. Use smaller ranges. No charge, refund or write endpoint is called.
 
