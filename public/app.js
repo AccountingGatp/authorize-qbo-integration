@@ -18,7 +18,7 @@ async function company(action='company'){
  const msg=$('#notice')
  msg.textContent='Checking QuickBooks…'
  try{
- const result=await api(action)
+ const result=await (navigator.locks ? navigator.locks.request("gatp-qbo",()=>api(action)) : api(action))
  if(result.url){location.assign(result.url);return}
  linked=result.connected
  $('#company').textContent=linked?result.name+' · '+result.realm:'No company selected'
@@ -38,7 +38,7 @@ let outcome=new Map([['failed','Authorization failed. Check your Intuit configur
 if(location.search)history.replaceState(null,'','/'+location.hash)
 connect.onclick=()=>{
  if(connect.textContent==='Retry')return company()
- if(!linked||confirm('Disconnect this company for everyone in this workspace?'))company(linked?'disconnect':'connect')
+ if(!linked||confirm('Revoke access through Intuit? This may affect other sessions for this company.'))company(linked?'disconnect':'connect')
 }
 function route(){
  const q=location.hash==='#quickbooks'

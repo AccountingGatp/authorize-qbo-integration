@@ -20,55 +20,31 @@ function open(value){
 async function request(url,options){
  return fetch(url,{...options,redirect:'error',signal:AbortSignal.timeout(14000)})
 }
-async function redis(...command){
- need('UPSTASH_REDIS_REST_URL','UPSTASH_REDIS_REST_TOKEN')
- if(!env.UPSTASH_REDIS_REST_URL.startsWith('https://')) fail('Redis requires HTTPS.')
- const r=await request(env.UPSTASH_REDIS_REST_URL,{method:'POST',headers:{Authorization:'Bearer '+env.UPSTASH_REDIS_REST_TOKEN,'Content-Type':'application/json'},body:JSON.stringify(command)})
- const result=await r.json()
- if(!r.ok||result.error)fail('Connection storage unavailable.')
- return result.result
-}
-const key='gatp:qbo', lock=key+':lock'
-async function exclusive(work){
- const id=nonce()
- if(!await redis('SET',lock,id,'NX','EX',90))fail('QuickBooks is busy. Retry shortly.',409)
- try{return await work()}finally{
- await redis('EVAL',"if redis.call('get',KEYS[1]) == ARGV[1] then return redis.call('del',KEYS[1]) end return 0",1,lock,id)
- }
-}
 const callback=()=>env.APP_URL+'/api/app'
-async function token(params,realm){
+async function token(params,realm,save){
  const revoke=!!params.token
  const r=await request('https://developer.api.intuit.com/v2/oauth2/'+(revoke?'tokens/revoke':'tokens/bearer'),{
  method:'POST',headers:{Authorization:'Basic '+Buffer.from(env.QBO_CLIENT_ID+':'+env.QBO_CLIENT_SECRET).toString('base64'),Accept:'application/json','Content-Type':revoke?'application/json':'application/x-www-form-urlencoded'},
  body:revoke?JSON.stringify(params):new URLSearchParams(params)})
  if(!r.ok){
  if(!revoke&&params.refresh_token&&r.status===400&&(await r.json()).error==='invalid_grant'){
- await redis('DEL',key);fail('Authorization expired. Connect again.',409)}
+ save(null);fail('Authorization expired. Connect again.',409)}
  fail('Intuit authorization failed. Check production credentials and consent.')}
  if(revoke)return
  const t=await r.json()
  if(!t.access_token||!t.refresh_token||!Number(t.expires_in))fail('Incomplete Intuit response.')
  const entry={realm,access:t.access_token,refresh:t.refresh_token,expires:Date.now()+t.expires_in*1000}
- await redis('SET',key,seal(entry))
+ save(entry)
  return entry
 }
-async function connection(){
- const value=await redis('GET',key)
- if(!value)return null
- const entry=open(value)
- if(!entry?.realm)fail('Cannot read saved connection. Restore APP_KEY.')
- return entry
-}
-async function company(disconnect){
- let c=await connection()
+async function company(disconnect,c,save){
  if(!c)return {connected:false}
  if(disconnect){
  await token({token:c.refresh})
- await redis('DEL',key)
+ save(null)
  return {connected:false}
  }
- const refresh=()=>token({grant_type:'refresh_token',refresh_token:c.refresh},c.realm)
+ const refresh=()=>token({grant_type:'refresh_token',refresh_token:c.refresh},c.realm,save)
  if(c.expires<Date.now()+120000)c=await refresh()
  const read=()=>request('https://quickbooks.api.intuit.com/v3/company/'+c.realm+'/companyinfo/'+c.realm,{headers:{Authorization:'Bearer '+c.access,Accept:'application/json'}})
  let r=await read()
@@ -130,32 +106,36 @@ export default async function handler(req,res){
  if(req.headers.host!==origin.host)fail('Use the configured application domain.',403)
  if(!get&&(req.method!=='POST'||req.headers.origin!==origin.origin||req.headers['content-type']?.split(';')[0]!=='application/json'))fail('Invalid request.',403)
  const body=req.body||{},action=get?'callback':body.action
- const cookie=(value,seconds)=>res.setHeader('Set-Cookie','gatp='+value+'; Path=/; HttpOnly; SameSite=Lax; Max-Age='+seconds+(origin.protocol==='https:'?'; Secure':''))
+ const cookie=(value,seconds)=>res.setHeader('Set-Cookie','gatp_qbo='+value+'; Path=/api/app; HttpOnly; SameSite=Lax; Max-Age='+seconds+(origin.protocol==='https:'?'; Secure':''))
  // Deployment protection must cover the production domain before enabling financial access.
  if((origin.protocol==='https:'||env.VERCEL)&&env.PROTECTED_DEPLOYMENT_CONFIRMED!=='true')
   fail('Enable Vercel Authentication for all deployments, then confirm protection in server settings.',503)
  if(action==='review')return send(await review(body))
  need('QBO_CLIENT_ID','QBO_CLIENT_SECRET')
+ const stored=open(req.headers.cookie?.match(/(?:^|; *)gatp_qbo=([^;]+)/)?.[1])
+ const session=stored?.until>Date.now()&&stored.client===env.QBO_CLIENT_ID?stored:null
+ const current=session?.realm?session:null
+ const save=(data,seconds=8*3600)=>{
+  if(!data)return cookie('',0)
+  const value=seal({...data,client:env.QBO_CLIENT_ID,until:Date.now()+seconds*1000})
+  if(value.length>3900)fail('QuickBooks session exceeds browser cookie limit.')
+  cookie(value,seconds)
+ }
  if(action==='connect'){
- if(await connection())fail('Disconnect the existing company first.',409)
- const state=nonce(),browser=nonce()
- await redis('SET',key+':state:'+state,browser,'EX',600)
- cookie(seal({browser}),600)
+ if(current)fail('Disconnect the existing company first.',409)
+ const state=nonce()
+ save({state},600)
  return send({url:'https://appcenter.intuit.com/connect/oauth2?'+new URLSearchParams({client_id:env.QBO_CLIENT_ID,response_type:'code',scope:'com.intuit.quickbooks.accounting',redirect_uri:callback(),state})})
  }
  if(get){
  const q=new URL(req.url,origin).searchParams,state=q.get('state'),realm=q.get('realmId')
- const browser=open(req.headers.cookie?.match(/(?:^|; *)gatp=([^;]+)/)?.[1])?.browser
- cookie('',0)
- if(!browser||!/^[a-f0-9]{64}$/.test(state)||await redis('GETDEL',key+':state:'+state)!==browser)return redirect('expired')
+ if(!session?.state||session.state!==state)return redirect('expired')
+ save(null)
  if(!q.get('code')||!/^\d+$/.test(realm))return redirect('cancelled')
- await exclusive(async()=>{
- if(await connection())fail('Already connected.')
- await token({grant_type:'authorization_code',code:q.get('code'),redirect_uri:callback()},realm)
- })
+ await token({grant_type:'authorization_code',code:q.get('code'),redirect_uri:callback()},realm,save)
  return redirect('success')
  }
- if(['company','disconnect'].includes(action))return send(await exclusive(()=>company(action==='disconnect')))
+ if(['company','disconnect'].includes(action))return send(await company(action==='disconnect',current,save))
  fail('Unknown operation.',400)
  }catch(e){
  if(get)return redirect('failed')

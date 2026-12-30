@@ -1,6 +1,6 @@
 # GATP Payment Review
 
-An internal, single-workspace Vercel app with two pages. Authorize.net supports sandbox and production. QuickBooks uses production. No seeded transactions, demo mode, or stored payment records. Everyone with site access can read the merchant report and manage the same QuickBooks company. Use only with trusted operators.
+An internal, single-workspace Vercel app with two pages. Authorize.net supports sandbox and production. QuickBooks uses production. No seeded transactions, demo mode, or stored payment records. Everyone with site access can read the merchant report and connect a QuickBooks company in their own browser. Use only with trusted operators.
 
 ## Deploy from GitHub
 
@@ -20,8 +20,6 @@ An internal, single-workspace Vercel app with two pages. Authorize.net supports 
 | AUTHORIZE_NET_TRANSACTION_KEY | Matching Authorize.net Transaction Key, distinct from the signature key |
 | QBO_CLIENT_ID | Intuit production client ID |
 | QBO_CLIENT_SECRET | Intuit production client secret |
-| UPSTASH_REDIS_REST_URL | HTTPS REST URL of a dedicated persistent Upstash Redis database |
-| UPSTASH_REDIS_REST_TOKEN | Standard read/write REST token from that database |
 
 ## Authorize.net
 
@@ -35,7 +33,7 @@ Use an Intuit developer app with QuickBooks Online Accounting production access.
 
 Open QuickBooks Online, select Connect to QuickBooks, sign in at Intuit, choose the company and grant consent. Confirm the displayed company name and realm ID. Intuit's accounting scope permits broader access than this app uses. This app only reads CompanyInfo and manages OAuth tokens. It does not sync, post, or reconcile transactions. Disconnect revokes access for the workspace.
 
-OAuth state expires after ten minutes. Tokens are encrypted with APP_KEY in Redis, refreshed on demand and subject to Intuit expiry. Reconnect after prolonged inactivity. Keep Redis private with eviction disabled. Disconnect before changing APP_KEY, database or Intuit app. If access is lost, revoke through Intuit. Never log tokens, OAuth callback queries, passwords or financial responses.
+No database is required. OAuth state expires after ten minutes. The server encrypts QuickBooks credentials with APP_KEY in an HttpOnly cookie restricted to the API path and secured over HTTPS. Each browser connects separately. Reconnect after eight hours from authorization or token refresh, cookie deletion, or key rotation. Disconnect revokes access through Intuit and may affect other sessions for the same company. Clearing cookies alone does not revoke consent. Revoke old grants in Intuit when migrating. Never log cookies or OAuth callback queries.
 
 ## Local checks
 

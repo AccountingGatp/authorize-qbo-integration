@@ -45,3 +45,30 @@ test('route reports only to the explicitly selected Authorize.net gateway',async
   assert.equal(calls.mock.calls.at(-1).arguments[0],'https://'+host+'/xml/v1/request.api')
  }
 })
+test('QuickBooks consent, refresh and revocation use only the initiating browser cookie',async t=>{
+ Object.assign(process.env,{QBO_CLIENT_ID:secret(),QBO_CLIENT_SECRET:secret()})
+ const access=secret(),refresh=secret()
+ let grants=0
+ t.mock.method(globalThis,'fetch',async url=>{
+  if(url.endsWith('/revoke'))return new Response()
+  if(url.endsWith('/bearer'))return Response.json({access_token:access,refresh_token:refresh,expires_in:++grants===1?60:3600})
+  assert.ok(url.endsWith('/companyinfo/1'))
+  return Response.json({CompanyInfo:{CompanyName:'Test'}})
+ })
+ async function run(action,cookie='',url=''){
+  const res={setHeader(k,v){if(k==='Set-Cookie')this.cookie=v.split(';')[0]},writeHead(status,h){this.location=h.Location},end(data){if(data)this.data=JSON.parse(data)}}
+  await handler({url,method:url?'GET':'POST',body:{action},headers:{cookie,origin,host:'127.0.0.1:3000','content-type':'application/json'}},res)
+  return res
+ }
+ const start=await run('connect')
+ const callback='/api/app?realmId=1&code=test&state='+new URL(start.data.url).searchParams.get('state')
+ assert.match((await run('', '',callback)).location,/expired/)
+ const linked=await run('',start.cookie,callback)
+ assert.match(linked.location,/success/)
+ assert.ok(!linked.cookie.includes(refresh))
+ assert.equal((await run('company')).data.connected,false)
+ const verified=await run('company',linked.cookie)
+ assert.equal(verified.data.connected,true)
+ assert.equal(grants,2)
+ assert.equal((await run('disconnect',verified.cookie)).cookie,'gatp_qbo=')
+})
