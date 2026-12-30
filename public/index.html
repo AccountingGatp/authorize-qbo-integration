@@ -3,7 +3,7 @@
 <aside><header><svg viewBox="0 0 40 40"><path d="M4 35V17L20 3l16 14v18H4M12 35V20l8-7 8 7v15M20 35V23"/></svg>GATP</header>
 <nav><a href="#review"><svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/></svg>Transaction review</a>
 <a href="#quickbooks"><svg viewBox="0 0 24 24"><path d="M10 14a5 5 0 0 0 7 0l4-4a5 5 0 0 0-7-7l-2 2M14 10a5 5 0 0 0-7 0l-4 4a5 5 0 0 0 7 7l2-2"/></svg>QuickBooks Online</a></nav>
-<small><svg viewBox="0 0 24 24"><path d="M12 2l9 4v6q0 6-9 10-9-4-9-10V6zM8 12l3 3 5-6"/></svg>Read-only reporting</small><button id="logout">Sign out</button></aside>
+<small><svg viewBox="0 0 24 24"><path d="M12 2l9 4v6q0 6-9 10-9-4-9-10V6zM8 12l3 3 5-6"/></svg>Read-only reporting</small></aside>
 <main><section id="payments"><b>AUTHORIZE.NET</b><h1>Transaction review</h1><p>Review settled payments and refunds for a selected date range.</p>
 <article><h2>Date range</h2><form id="filter"><label>Start date<input type=date required id="begin"></label><label>End date<input type=date required id="finish"></label><button class="primary"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg>Review transactions</button></form></article>
 <article><div class=row><h2>Transactions</h2><small>Settlement date · UTC · USD</small></div><p id="summary" aria-live="polite"></p>
@@ -12,4 +12,4 @@
 <article><div class=row><div class=brand><div class=qb>qb</div><div><h2>QuickBooks Online</h2><p id=company>No company selected</p></div></div><span id=state class=warn aria-live=polite>Unverified</span></div>
 <div class="row actions"><small>Only company information is read.</small><button class=primary disabled id=connect>Connect to QuickBooks</button></div><p id="notice" role="status"></p></article></section></main>
 
-<dialog id="login" aria-labelledby="title"><h2 id="title">GATP · Sign in</h2><form id="auth"><label>Workspace password<input type="password" autocomplete="current-password" id="password" required></label><button class="primary">Sign in</button><p id="error" role="alert"></p></form></dialog></html>
+</html>

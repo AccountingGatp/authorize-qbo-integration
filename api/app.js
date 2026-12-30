@@ -1,4 +1,4 @@
-import {randomBytes,createCipheriv,createDecipheriv,createHash,timingSafeEqual} from 'node:crypto'
+import {randomBytes,createCipheriv,createDecipheriv,createHash} from 'node:crypto'
 const env=process.env
 function fail(message,status=502){throw Object.assign(new Error(message),{publicMessage:message,status})}
 function need(...keys){
@@ -121,33 +121,30 @@ export default async function handler(req,res){
  const redirect=reason=>{res.writeHead(303,{Location:'/?result='+reason+'#quickbooks'});res.end()}
  const get=req.method==='GET'
  try{
- need('APP_URL','APP_PASSWORD','APP_KEY')
+ need('APP_URL','APP_KEY')
  const origin=new URL(env.APP_URL)
- if(origin.origin!==env.APP_URL||(!['localhost','127.0.0.1'].includes(origin.hostname)&&origin.protocol!=='https:')||env.APP_KEY.length<32||env.APP_PASSWORD.length<20)fail('Check APP_URL and secret lengths.',503)
+ if(origin.origin!==env.APP_URL||(!['localhost','127.0.0.1'].includes(origin.hostname)&&origin.protocol!=='https:')||env.APP_KEY.length<32)fail('Check APP_URL and APP_KEY length.',503)
  if(req.headers.host!==origin.host)fail('Use the configured application domain.',403)
  if(!get&&(req.method!=='POST'||req.headers.origin!==origin.origin||req.headers['content-type']?.split(';')[0]!=='application/json'))fail('Invalid request.',403)
  const body=req.body||{},action=get?'callback':body.action
  const cookie=(value,seconds)=>res.setHeader('Set-Cookie','gatp='+value+'; Path=/; HttpOnly; SameSite=Lax; Max-Age='+seconds+(origin.protocol==='https:'?'; Secure':''))
- const session=open(req.headers.cookie?.match(/(?:^|; *)gatp=([^;]+)/)?.[1])
- const stamp=digest(env.APP_PASSWORD).toString('hex')
- if(action==='login'){
- if(typeof body.password!=='string'||!timingSafeEqual(digest(body.password),digest(env.APP_PASSWORD)))fail('Incorrect password.',401)
- cookie(seal({stamp,id:nonce(),until:Date.now()+28800000}),28800)
- return send({ok:true})}
- if(action==='logout'){cookie('',0);return send({ok:true})}
- if(session?.stamp!==stamp||session.until<Date.now())fail('Sign in to continue.',401)
- if(action==='session')return send({ok:true})
+ // Deployment protection must cover the production domain before enabling financial access.
+ if((origin.protocol==='https:'||env.VERCEL)&&env.PROTECTED_DEPLOYMENT_CONFIRMED!=='true')
+  fail('Enable Vercel Authentication for all deployments, then confirm protection in server settings.',503)
  if(action==='review')return send(await review(body))
  need('QBO_CLIENT_ID','QBO_CLIENT_SECRET')
  if(action==='connect'){
  if(await connection())fail('Disconnect the existing company first.',409)
- const state=nonce()
- await redis('SET',key+':state:'+state,session.id,'EX',600)
+ const state=nonce(),browser=nonce()
+ await redis('SET',key+':state:'+state,browser,'EX',600)
+ cookie(seal({browser}),600)
  return send({url:'https://appcenter.intuit.com/connect/oauth2?'+new URLSearchParams({client_id:env.QBO_CLIENT_ID,response_type:'code',scope:'com.intuit.quickbooks.accounting',redirect_uri:callback(),state})})
  }
  if(get){
  const q=new URL(req.url,origin).searchParams,state=q.get('state'),realm=q.get('realmId')
- if(!/^[a-f0-9]{64}$/.test(state)||await redis('GETDEL',key+':state:'+state)!==session.id)return redirect('expired')
+ const browser=open(req.headers.cookie?.match(/(?:^|; *)gatp=([^;]+)/)?.[1])?.browser
+ cookie('',0)
+ if(!browser||!/^[a-f0-9]{64}$/.test(state)||await redis('GETDEL',key+':state:'+state)!==browser)return redirect('expired')
  if(!q.get('code')||!/^\d+$/.test(realm))return redirect('cancelled')
  await exclusive(async()=>{
  if(await connection())fail('Already connected.')

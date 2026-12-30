@@ -1,12 +1,11 @@
-const $=s=>document.querySelector(s),login=$('#login'),start=$('#begin'),end=$('#finish'),connect=$('#connect')
+const $=s=>document.querySelector(s),start=$('#begin'),end=$('#finish'),connect=$('#connect')
 const today=new Date().toISOString().slice(0,10)
 start.value=today.slice(0,8)+'01'
 end.value=today
 start.max=end.max=today
-let linked=false,ready=false,busy=false
+let linked=false,busy=false
 async function api(action,params={}){
  const response=await fetch('/api/app',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,...params})})
- if(response.status===401&&ready){location.reload();throw Error('Session expired')}
  if(!response.headers.get('content-type')?.includes('application/json'))throw Error('Server unavailable. Try a shorter range or check deployment settings.')
  const result=await response.json()
  if(!response.ok)throw Error(result.error)
@@ -46,17 +45,9 @@ function route(){
  $('#payments').hidden=q
  $('#books').hidden=!q
  document.querySelectorAll('nav a').forEach((a,i)=>i===+q?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'))
- if(q&&ready)company()
+ if(q)company()
 }
 onhashchange=route
-function enter(){ready=true;login.close();route()}
-login.oncancel=e=>e.preventDefault()
-$('#auth').onsubmit=async e=>{
- e.preventDefault()
- try{await api('login',{password:$('#password').value});$('#password').value='';enter()}
- catch(err){$('#error').textContent=err.message}
-}
-$('#logout').onclick=async()=>{try{await api('logout');location.reload()}catch(e){alert(e.message)}}
 addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
 const money=c=>(c/100).toLocaleString('en-US',{style:'currency',currency:'USD'})
 const summary=$('#summary')
@@ -92,5 +83,4 @@ $('#filter').onsubmit=async e=>{
  }catch(err){summary.textContent=err.message}
  finally{button.disabled=false}
 }
-login.showModal()
-api('session').then(enter).catch(e=>$('#error').textContent=e.message)
+route()

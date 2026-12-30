@@ -1,18 +1,19 @@
 # GATP Payment Review
 
-An internal, single-workspace Vercel app with two pages. Production APIs only. No seeded transactions, demo mode, or stored payment records. Every signed-in operator can read the merchant report and manage the same QuickBooks company. Use only with trusted operators.
+An internal, single-workspace Vercel app with two pages. Production APIs only. No seeded transactions, demo mode, or stored payment records. Everyone with site access can read the merchant report and manage the same QuickBooks company. Use only with trusted operators.
 
 ## Deploy from GitHub
 
 1. Extract this archive. Put its contents at the root of a private GitHub repository. Include api/, public/, package.json and vercel.json. Never upload populated environment files. No dependencies or build step are required.
 2. Import that repository into Vercel. Choose Other, Node 24.x, root directory at the repository root, no build command and output directory public. Deploy once to obtain a stable production domain. Access to API data is blocked until configured.
-3. In Vercel Project Settings → Environment Variables, set the following for Production only. Keep production secrets out of preview deployments. Use the same canonical host for browser access and Intuit.
-4. Redeploy after setting variables. Visit the production URL and sign in. Set a Vercel firewall rate limit on POST /api/app and restrict the site to your team where possible. Ensure Intuit can redirect the signed-in operator back to the app.
+3. Enable Vercel Authentication under Settings → Deployment Protection → All Deployments, including the production domain. Preview-only protection is insufficient. Verify in a signed-out private window that both the production homepage and /api/app require Vercel access. If your plan lacks production protection, keep financial access disabled until you have an equivalent access gateway covering all routes. The confirmation flag is a manual acknowledgment. It cannot enforce or detect Vercel settings. Without external protection anyone reaching the site could view payments and manage QuickBooks.
+4. In Vercel Project Settings → Environment Variables, set the following for Production only. Keep production secrets out of preview deployments. Use the same canonical host for browser access and Intuit.
+5. Redeploy after setting variables. The app opens directly to Transaction Review. Set a Vercel firewall rate limit on POST /api/app and restrict the site to your team. Ensure Intuit can redirect the signed-in operator back to the app.
 
 | Variable | Value |
 | --- | --- |
 | APP_URL | Exact HTTPS origin, no trailing slash or path |
-| APP_PASSWORD | Shared operator password. Generate a unique random value with openssl rand -hex 24. Minimum 20 characters. |
+| PROTECTED_DEPLOYMENT_CONFIRMED | Set to true only after verifying access protection below. |
 | APP_KEY | Separate encryption secret. Run openssl rand -hex 32. Keep a secure backup. |
 | AUTHORIZE_LOGIN_ID | Live Authorize.net API Login ID |
 | AUTHORIZE_TRANSACTION_KEY | Live Authorize.net Transaction Key, distinct from the signature key |
@@ -37,6 +38,4 @@ OAuth state expires after ten minutes. Tokens are encrypted with APP_KEY in Redi
 
 ## Local checks
 
-Run npm test with Node 24. Tests require no external services. For local UI checks copy .env.example to .env.local, use APP_URL=http://127.0.0.1:3000 and generate separate APP_PASSWORD and APP_KEY values. Run npm start and open that exact origin. Missing provider settings produce explicit errors. Only use production credentials on the secured deployment. Verify live consent and reports there.
-
-Sessions last eight hours. Sign out on shared devices. Rotate APP_PASSWORD and redeploy to invalidate existing sessions. This shared login does not provide individual audit trails or MFA.
+Run npm test with Node 24. Tests require no external services. For local UI checks copy .env.example to .env.local, use APP_URL=http://127.0.0.1:3000 and generate an APP_KEY. Run npm start and open that exact origin. Missing provider settings produce explicit errors. Only use production credentials on the secured deployment. Verify live consent and reports there. Local HTTP loopback skips deployment protection. Never expose the local server publicly.
