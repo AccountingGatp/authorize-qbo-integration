@@ -20,7 +20,7 @@ function open(value){
 async function request(url,options){
  return fetch(url,{...options,redirect:'error',signal:AbortSignal.timeout(14000)})
 }
-const callback=()=>env.APP_URL+'/api/app'
+const callback=()=>new URL('/api/app',env.APP_URL.trim()).href
 async function token(params,realm,save){
  const revoke=!!params.token
  const r=await request('https://developer.api.intuit.com/v2/oauth2/'+(revoke?'tokens/revoke':'tokens/bearer'),{
@@ -101,8 +101,13 @@ export default async function handler(req,res){
  const get=req.method==='GET'
  try{
  need('APP_URL','APP_KEY')
- const origin=new URL(env.APP_URL)
- if(origin.origin!==env.APP_URL||(!['localhost','127.0.0.1'].includes(origin.hostname)&&origin.protocol!=='https:')||env.APP_KEY.length<32)fail('Check APP_URL and APP_KEY length.',503)
+ const url=env.APP_URL.trim()
+ const invalidUrl=()=>fail('Set APP_URL to the HTTPS site address without a path, query or fragment.',503)
+ if(!URL.canParse(url))invalidUrl()
+ const origin=new URL(url)
+ const local=['localhost','127.0.0.1'].includes(origin.hostname)
+ if((url!==origin.origin&&url!==origin.origin+'/')||(origin.protocol!=='https:'&&!(local&&origin.protocol==='http:')))invalidUrl()
+ if(env.APP_KEY.trim().length<32)fail('APP_KEY is too short. Use a random 64-character hexadecimal key in Vercel and redeploy.',503)
  if(req.headers.host!==origin.host)fail('Use the configured application domain.',403)
  if(!get&&(req.method!=='POST'||req.headers.origin!==origin.origin||req.headers['content-type']?.split(';')[0]!=='application/json'))fail('Invalid request.',403)
  const body=req.body||{},action=get?'callback':body.action

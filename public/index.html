@@ -8,8 +8,17 @@
 <article><h2>Date range</h2><form id="filter"><label>Start date<input type=date required id="begin"></label><label>End date<input type=date required id="finish"></label><button class="primary"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg>Review transactions</button></form></article>
 <article><div class=row><h2>Transactions</h2><small>Settlement date · UTC · USD</small></div><p id="summary" aria-live="polite"></p>
 <div class=scroll tabindex="0"><table hidden><thead><tr><th>Date</th><th>Transaction ID</th><th>Customer</th><th>Type</th><th>Amount</th></tr></thead><tbody></tbody><tfoot><tr><td colspan=4>Net total</td><td id="total"></td></tr></tfoot></table><p hidden id=empty>No settled payments or refunds in this range.</p></div></article></section>
-<section id="books" hidden><b>INTUIT</b><h1>QuickBooks Online</h1><p>Connect QuickBooks in this browser. Clearing cookies requires reconnecting.</p>
-<article><div class=row><div class=brand><div class=qb>qb</div><div><h2>QuickBooks Online</h2><p id=company>No company selected</p></div></div><span id=state class=warn aria-live=polite>Unverified</span></div>
-<div class="row actions"><small>Only company information is read.</small><button class=primary disabled id=connect>Connect to QuickBooks</button></div><p id="notice" role="status"></p></article></section></main>
-
-</html>
+<section id="books" hidden>
+<b>ACCOUNTING · CONNECTIONS</b>
+<h1>QuickBooks Online</h1>
+<p>Securely connect a QuickBooks company through Intuit.</p>
+<article>
+<div class="row"><div class="brand"><div class="qb">qb</div>
+<div><h2>QuickBooks Online connection</h2><p>Accounting access · Intuit OAuth 2.0</p></div></div>
+<span id="state" aria-live="polite">Checking…</span></div>
+<dl><div><dt>Environment</dt><dd>production</dd></div>
+<div><dt>Connected company</dt><dd id="company">—</dd></div>
+<div><dt>Company ID (Realm ID)</dt><dd id="realm">—</dd></div></dl>
+<div class="row controls"><button class="primary" id="connect">Connect to QuickBooks</button>
+<button id="check">Check connection</button></div>
+<p id="notice" role="status"></p></article></section></main></html>

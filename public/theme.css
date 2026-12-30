@@ -36,4 +36,19 @@ main{margin-left:255px;padding:6vh 5vw}section{max-width:1060px;margin:auto}h1{f
 @media(max-width:800px){aside{position:static;width:auto;padding:16px}header{font-size:24px;margin:0 6px 14px}header svg{width:28px;height:28px}aside small{position:absolute;right:10px;top:22px;border:none;padding:0;font-size:12px}nav{display:flex}a{flex:1;font-size:14px;padding:10px 6px;gap:6px;justify-content:center;margin:0}main{margin:0;padding:30px 16px}article{padding:20px}.scroll{margin:18px -20px -20px}td,th{padding:14px 18px}}
 @media(max-width:530px){form{grid-template-columns:1fr}a svg{display:none}a{font-size:13px}.actions button{width:100%}}
 
-[hidden]{display:none!important}button:disabled{opacity:.6;cursor:wait}#summary,#notice{margin-top:12px}
+[hidden]{display:none!important}button:disabled{opacity:.6;cursor:wait}#summary,#notice{margin-top:12px}#books article{max-width:760px;padding:22px}
+#books h1{font-size:38px}
+#books b{letter-spacing:1px}
+#books>p{font-size:15px}
+#books .qb{background:var(--sage-light);color:var(--primary-hover);width:54px;height:54px;border-radius:12px;font-size:20px;flex:none}
+#books .brand{gap:16px}
+#books .brand p,#books dt{font-size:13px}
+#state{border-radius:4px}
+.neutral{background:var(--sage-light);color:var(--primary)}
+#books dl{border-top:1px solid var(--border);padding-top:18px;margin:20px 0;display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+#books dt{color:var(--muted)}
+#books dd{margin:0;font-weight:600;overflow-wrap:anywhere}
+#books .controls{justify-content:flex-start;gap:10px}
+#books button{height:40px;font-size:14px;font-weight:600;padding:0 13px}
+#notice{margin-top:16px}
+@media(max-width:600px){#books dl{grid-template-columns:1fr}#books button{width:100%;justify-content:center}#books h2{font-size:17px}}

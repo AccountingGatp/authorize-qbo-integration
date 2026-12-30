@@ -14,30 +14,31 @@ async function api(action,params={}){
 async function company(action='company'){
  if(busy)return
  busy=true
- connect.disabled=true
+ $('#check').disabled=connect.disabled=true
  const msg=$('#notice')
  msg.textContent='Checking QuickBooks…'
  try{
  const result=await (navigator.locks ? navigator.locks.request("gatp-qbo",()=>api(action)) : api(action))
  if(result.url){location.assign(result.url);return}
  linked=result.connected
- $('#company').textContent=linked?result.name+' · '+result.realm:'No company selected'
- $('#state').textContent=linked?'Connected':'Disconnected'
- $('#state').className=linked?'':'warn'
+ $('#company').textContent=linked?result.name:'—'
+ $('#realm').textContent=linked?result.realm:'—'
+ $('#state').textContent=linked?'Connected':'Not connected'
+ $('#state').className=linked?'':'neutral'
  connect.textContent=linked?'Disconnect':'Connect to QuickBooks'
- msg.textContent=outcome||''
+ msg.textContent=outcome||(linked?'Connection verified.':'Connect to authorize a QuickBooks company.')
  outcome=''
  }catch(e){
  msg.textContent=e.message
  $('#state').textContent='Unverified'
  $('#state').className='warn'
- connect.textContent='Retry'
- }finally{busy=false;connect.disabled=false}
+
+ }finally{busy=false;$('#check').disabled=connect.disabled=false}
 }
 let outcome=new Map([['failed','Authorization failed. Check your Intuit configuration.'],['cancelled','Connection cancelled.'],['expired','Connection request expired. Try again.']]).get(new URLSearchParams(location.search).get('result'))
 if(location.search)history.replaceState(null,'','/'+location.hash)
+$('#check').onclick=()=>company()
 connect.onclick=()=>{
- if(connect.textContent==='Retry')return company()
  if(!linked||confirm('Revoke access through Intuit? This may affect other sessions for this company.'))company(linked?'disconnect':'connect')
 }
 function route(){

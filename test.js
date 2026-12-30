@@ -6,7 +6,7 @@ const origin='http://127.0.0.1:3000'
 const secret=()=>randomBytes(32).toString('hex')
 delete process.env.VERCEL
 delete process.env.PROTECTED_DEPLOYMENT_CONFIRMED
-Object.assign(process.env,{APP_URL:origin,APP_KEY:secret()})
+Object.assign(process.env,{APP_URL:origin+'/',APP_KEY:secret()})
 delete process.env.AUTHORIZE_NET_API_LOGIN_ID
 delete process.env.QBO_CLIENT_ID
 function invoke(body,cookie='',source=origin){
@@ -61,6 +61,7 @@ test('QuickBooks consent, refresh and revocation use only the initiating browser
   return res
  }
  const start=await run('connect')
+ assert.equal(new URL(start.data.url).searchParams.get('redirect_uri'),origin+'/api/app')
  const callback='/api/app?realmId=1&code=test&state='+new URL(start.data.url).searchParams.get('state')
  assert.match((await run('', '',callback)).location,/expired/)
  const linked=await run('',start.cookie,callback)
